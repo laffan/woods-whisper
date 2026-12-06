@@ -41,8 +41,9 @@ public struct RevisionText: Equatable {
     public enum Edit: Equatable {
         /// The words with these ids are to be replaced.
         case replace([UUID])
-        /// The words go in where this placeholder stands.
-        case insert(UUID)
+        /// The words go in where this placeholder stands — as a sentence of their own when
+        /// `asSentence` (see `beginInserting(at:asSentence:)`).
+        case insert(UUID, asSentence: Bool)
     }
 
     public private(set) var tokens: [Token]
@@ -188,7 +189,11 @@ public struct RevisionText: Equatable {
 
     /// Begin inserting in front of the word at `gap` (`tokens.count` for the very end): a
     /// placeholder holds the spot until the words arrive.
-    public mutating func beginInserting(at gap: Int) -> Edit {
+    ///
+    /// With `asSentence` — words put on the start or the end of the whole text — what's said goes
+    /// in as a sentence of its own: the word before it is given a full stop if it doesn't already
+    /// end a sentence, the words end with one if they don't, and the word after is capitalised.
+    public mutating func beginInserting(at gap: Int, asSentence: Bool = false) -> Edit {
         let gap = min(max(gap, 0), tokens.count)
         let atEnd = gap == tokens.count
         if atEnd, let last = tokens.indices.last, tokens[last].trailing.isEmpty {
@@ -196,7 +201,7 @@ public struct RevisionText: Equatable {
         }
         let placeholder = Token(word: "…", trailing: atEnd ? "" : " ", isPlaceholder: true)
         tokens.insert(placeholder, at: gap)
-        return .insert(placeholder.id)
+        return .insert(placeholder.id, asSentence: asSentence)
     }
 
     /// The words for `edit` have arrived — or haven't (`nil` or nothing said), in which case the
@@ -222,7 +227,7 @@ public struct RevisionText: Equatable {
         var spoken = Self.tokens(from: transcript ?? "")
 
         switch edit {
-        case .insert(let placeholderID):
+        case .insert(let placeholderID, let asSentence):
             guard let at = index(of: placeholderID) else {
                 // The spot has gone; what was said still has to land somewhere.
                 return append(spoken)
@@ -230,7 +235,16 @@ public struct RevisionText: Equatable {
             let placeholder = tokens.remove(at: at)
             guard !spoken.isEmpty else { return [] }
             spoken[spoken.count - 1].trailing = placeholder.trailing
+            if asSentence, let before = tokens[..<at].lastIndex(where: { !$0.isPlaceholder && !$0.isStruck }) {
+                tokens[before].word = Self.withFullStop(tokens[before].word)
+            }
             fit(&spoken, at: at, replacing: nil)
+            if asSentence {
+                spoken[spoken.count - 1].word = Self.withFullStop(spoken[spoken.count - 1].word)
+                if let next = tokens[at...].firstIndex(where: { !$0.isPlaceholder && !$0.isStruck }) {
+                    tokens[next].word = Self.capitalized(tokens[next].word)
+                }
+            }
             tokens.insert(contentsOf: spoken, at: at)
 
         case .replace(let ids):
@@ -406,7 +420,7 @@ public struct RevisionText: Equatable {
     /// means nothing here (a wrap with no words to wrap), and what was said goes in as words.
     private mutating func perform(_ command: SpokenCommand, for edit: Edit) -> [UUID]? {
         switch edit {
-        case .insert(let placeholderID):
+        case .insert(let placeholderID, _):
             guard case .mark(let mark) = command else { return nil }
             var gap = tokens.count
             if let at = index(of: placeholderID) {
@@ -615,6 +629,15 @@ public struct RevisionText: Equatable {
     static func closingPunctuation(of word: String) -> String? {
         guard let last = word.last, ".,;:!?".contains(last) else { return nil }
         return String(last)
+    }
+
+    /// `word` ending a sentence: a full stop put on the end — in place of a comma, colon or
+    /// semicolon there — unless it already ends one (or is only a mark, such as a dash).
+    static func withFullStop(_ word: String) -> String {
+        guard !endsSentence(word), word.contains(where: { $0.isLetter || $0.isNumber }) else { return word }
+        var word = word
+        if closingPunctuation(of: word) != nil { word.removeLast() }
+        return word + "."
     }
 
     static func capitalized(_ word: String) -> String {

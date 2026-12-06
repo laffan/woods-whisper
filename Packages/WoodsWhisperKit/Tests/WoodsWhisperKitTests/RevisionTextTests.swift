@@ -95,6 +95,35 @@ final class RevisionTextTests: XCTestCase {
         XCTAssertEqual(revision.revisedText, "Hello world. And more")
     }
 
+    func testAppendingASentencePunctuatesBothSides() {
+        var revision = RevisionText("Hello world")
+        let edit = revision.beginInserting(at: 2, asSentence: true)
+        revision.finish(edit, with: "and more")
+        XCTAssertEqual(revision.revisedText, "Hello world. And more.")
+    }
+
+    func testAppendingASentenceReplacesATrailingComma() {
+        var revision = RevisionText("Hello world,")
+        let edit = revision.beginInserting(at: 2, asSentence: true)
+        revision.finish(edit, with: "Goodbye!")
+        XCTAssertEqual(revision.revisedText, "Hello world. Goodbye!")
+    }
+
+    func testPrependingASentencePunctuatesBothSides() {
+        var revision = RevisionText("then the rest.")
+        let edit = revision.beginInserting(at: 0, asSentence: true)
+        revision.finish(edit, with: "first this")
+        XCTAssertEqual(revision.revisedText, "First this. Then the rest.")
+    }
+
+    func testNothingSaidAsASentenceChangesNothing() {
+        var revision = RevisionText("Hello world")
+        let edit = revision.beginInserting(at: 2, asSentence: true)
+        revision.finish(edit, with: nil)
+        XCTAssertFalse(revision.hasChanges)
+        XCTAssertEqual(revision.tokens.map(\.word), ["Hello", "world"])
+    }
+
     func testNothingSaidPutsTheTextBack() {
         var revision = RevisionText("Hello world.")
         let replace = revision.beginReplacing(0...0)

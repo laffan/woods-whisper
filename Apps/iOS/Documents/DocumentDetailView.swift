@@ -4588,7 +4588,7 @@ struct RevisionEditor: View {
     private var caret: some View {
         if showingOriginal {
             EmptyView()
-        } else if case .insert(_, let rect?) = recordTarget, heldOption.usesGap {
+        } else if case .insert(_, let rect?, _) = recordTarget, heldOption.usesGap {
             caretMark(rect, tint: WW.ember)
         } else if let rect = moveDrag?.caret {
             caretMark(rect, tint: WW.dropBlue)
@@ -5106,7 +5106,7 @@ struct RevisionEditor: View {
             target = .replace(ids: revision.tokens[run].map(\.id))
         } else {
             let gap = gap(at: spot)
-            target = .insert(gap: gap.index, caret: gap.caret)
+            target = .insert(gap: gap.index, caret: gap.caret, asSentence: gap.isEdge)
         }
         // A mark from the menu goes where the recording's words would: on the end of the words it
         // would replace, or into the gap.
@@ -5114,7 +5114,7 @@ struct RevisionEditor: View {
         switch target {
         case .replace(let ids):
             markGap = ids.last.flatMap { revision.index(of: $0) }.map { $0 + 1 } ?? revision.tokens.count
-        case .insert(let gap, _):
+        case .insert(let gap, _, _):
             markGap = gap
         }
         hold = openMenu(Hold(start: point, location: point, markGap: markGap), for: target)
@@ -5151,7 +5151,7 @@ struct RevisionEditor: View {
             switch target {
             case .replace(let ids):
                 return ids.compactMap { frames.words[$0]?.minY }.min()
-            case .insert(_, let caret):
+            case .insert(_, let caret, _):
                 return caret?.minY
             }
         }().map { $0 + Self.insetTop - scrollOffset }
@@ -5297,8 +5297,8 @@ struct RevisionEditor: View {
             } else {
                 edit = revision.beginInserting(at: revision.tokens.count)
             }
-        case .insert(let gap, _):
-            edit = revision.beginInserting(at: gap)
+        case .insert(let gap, _, let asSentence):
+            edit = revision.beginInserting(at: gap, asSentence: asSentence)
         }
         history.append(before)
         justRecorded = nil
@@ -5566,28 +5566,29 @@ struct RevisionEditor: View {
     /// The gap nearest `point`: on the nearest line, either side of the word under it. Counted as
     /// the index of the word it comes before (the token count for the very end), with the caret to
     /// draw there. The empty space over the first line is the start of the text, and the space
-    /// under the last line its end — so a hold there prepends or appends, wherever across it is.
-    private func gap(at point: CGPoint) -> (index: Int, caret: CGRect?) {
+    /// under the last line its end — so a hold there prepends or appends, wherever across it is
+    /// (`isEdge`).
+    private func gap(at point: CGPoint) -> (index: Int, caret: CGRect?, isEdge: Bool) {
         let slots = placedTokens()
         if let first = slots.first, let last = slots.last,
            let top = slots.map(\.rect.minY).min(), let bottom = slots.map(\.rect.maxY).max() {
             if point.y < top - lineSpacing / 2 {
                 return (first.index, CGRect(x: first.rect.minX, y: first.rect.minY, width: 0,
-                                            height: first.rect.height))
+                                            height: first.rect.height), true)
             }
             if point.y > bottom + lineSpacing / 2 {
                 return (revision.tokens.count, CGRect(x: last.rect.maxX, y: last.rect.minY, width: 0,
-                                                      height: last.rect.height))
+                                                      height: last.rect.height), true)
             }
         }
         let line = nearestLine(to: point)
-        guard let last = line.last else { return (revision.tokens.count, nil) }
+        guard let last = line.last else { return (revision.tokens.count, nil, false) }
         if let hit = line.first(where: { point.x < $0.rect.midX }) {
             return (hit.index, CGRect(x: hit.rect.minX, y: hit.rect.minY, width: 0,
-                                      height: hit.rect.height))
+                                      height: hit.rect.height), false)
         }
         return (last.index + 1, CGRect(x: last.rect.maxX, y: last.rect.minY, width: 0,
-                                       height: last.rect.height))
+                                       height: last.rect.height), false)
     }
 
     // MARK: Small types
@@ -5692,8 +5693,9 @@ struct RevisionEditor: View {
     private enum RecordTarget {
         /// Speaking over these words.
         case replace(ids: [UUID])
-        /// Speaking in at a gap, with where its caret is drawn.
-        case insert(gap: Int, caret: CGRect?)
+        /// Speaking in at a gap, with where its caret is drawn — as a sentence of its own when
+        /// the hold was in the empty space over or under the text (prepending or appending).
+        case insert(gap: Int, caret: CGRect?, asSentence: Bool)
 
         func replaces(_ id: UUID) -> Bool {
             if case .replace(let ids) = self { return ids.contains(id) }

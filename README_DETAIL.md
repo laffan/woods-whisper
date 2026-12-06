@@ -198,7 +198,9 @@ the rest of the app depends on.
   - **Hold** anywhere else in the text and speak: let go, and it goes in at the gap you held, shown
     by an ember caret while you talk. Hold in the **empty space above the first line** and it goes
     in at the very start; hold in the **empty space below the last line** and it goes on the end —
-    wherever across the screen the finger is.
+    wherever across the screen the finger is. Either way it goes in as a **sentence of its own**: the
+    word before it gets a full stop if it didn't end a sentence (in place of a comma, colon or
+    semicolon), what you said ends with one if it didn't, and the word after it is capitalised.
   - Either hold also opens a menu **above the press**, which **stays put**. It never sits below the
     words the hold is for: it clears the top of the selection (or the gap's caret). The text opens with a
     top margin deep enough for the menu over its first line (the menu may rise over the navigation
