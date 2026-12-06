@@ -4355,8 +4355,9 @@ struct RevisionEditor: View {
     private static let space = "revisionText"
     /// How far a finger moves before it's a swipe rather than a tap or a hold.
     private static let slop: CGFloat = 10
-    /// One button of the hold's menu — and how far the finger moves from one to the next.
-    private static let menuCell = CGSize(width: 54, height: 48)
+    /// One button of the hold's menu — and how far the finger moves from one to the next. Narrow
+    /// enough that the marks row (seven of them) fits the narrowest phone.
+    private static let menuCell = CGSize(width: 50, height: 48)
     /// Cancel, beside Record, is a square button whatever the menu's width.
     private static var cancelWidth: CGFloat { menuCell.height }
     /// How much further the menu's pointer moves than the finger does, so a small movement of the
@@ -5214,7 +5215,8 @@ struct RevisionEditor: View {
         if canActOnSelection {
             rows.append([.wrap(.parentheses), .wrap(.quotes), .wrap(.bold), .wrap(.italic), .clean])
         }
-        rows.append([.mark("."), .mark(","), .mark("?"), .mark("!"), .mark(":"), .mark(";")])
+        rows.append([.mark("."), .mark(","), .mark("?"), .mark("!"), .mark(":"), .mark(";"),
+                     .mark("—")])
         rows.append([.record, .cancel])
         return rows
     }
@@ -5563,8 +5565,21 @@ struct RevisionEditor: View {
 
     /// The gap nearest `point`: on the nearest line, either side of the word under it. Counted as
     /// the index of the word it comes before (the token count for the very end), with the caret to
-    /// draw there.
+    /// draw there. The empty space over the first line is the start of the text, and the space
+    /// under the last line its end — so a hold there prepends or appends, wherever across it is.
     private func gap(at point: CGPoint) -> (index: Int, caret: CGRect?) {
+        let slots = placedTokens()
+        if let first = slots.first, let last = slots.last,
+           let top = slots.map(\.rect.minY).min(), let bottom = slots.map(\.rect.maxY).max() {
+            if point.y < top - lineSpacing / 2 {
+                return (first.index, CGRect(x: first.rect.minX, y: first.rect.minY, width: 0,
+                                            height: first.rect.height))
+            }
+            if point.y > bottom + lineSpacing / 2 {
+                return (revision.tokens.count, CGRect(x: last.rect.maxX, y: last.rect.minY, width: 0,
+                                                      height: last.rect.height))
+            }
+        }
         let line = nearestLine(to: point)
         guard let last = line.last else { return (revision.tokens.count, nil) }
         if let hit = line.first(where: { point.x < $0.rect.midX }) {
@@ -5657,6 +5672,7 @@ struct RevisionEditor: View {
             switch self {
             case .record: return "keep the recording"
             case .mark("!"): return "put in an exclamation point"
+            case .mark("—"): return "put in an em dash"
             case .mark(let mark): return "put in a \((Self.markNames[mark] ?? mark).lowercased())"
             case .wrap(.bold): return "make it bold"
             case .wrap(.italic): return "make it italic"
@@ -5668,7 +5684,8 @@ struct RevisionEditor: View {
         }
 
         private static let markNames = [".": "Period", ",": "Comma", "?": "Question mark",
-                                        "!": "Exclamation point", ":": "Colon", ";": "Semicolon"]
+                                        "!": "Exclamation point", ":": "Colon", ";": "Semicolon",
+                                        "—": "Em dash"]
     }
 
     /// What a hold is recording for.

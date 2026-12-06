@@ -196,14 +196,17 @@ the rest of the app depends on.
     graph's tick, and the counter floats above it), and when you let go what you said takes their
     place.
   - **Hold** anywhere else in the text and speak: let go, and it goes in at the gap you held, shown
-    by an ember caret while you talk.
+    by an ember caret while you talk. Hold in the **empty space above the first line** and it goes
+    in at the very start; hold in the **empty space below the last line** and it goes on the end —
+    wherever across the screen the finger is.
   - Either hold also opens a menu **above the press**, which **stays put**. It never sits below the
     words the hold is for: it clears the top of the selection (or the gap's caret). The text opens with a
     top margin deep enough for the menu over its first line (the menu may rise over the navigation
     bar), so nothing moves to make room. It's three rows: things to do to the selection, when there is one —
     **parentheses**, **quotes**, **bold**, **italic** (Markdown's `**` and `*`, closing before a
     trailing comma) and **Clean** (✨); marks to put in — **period**, **comma**, **question mark**,
-    **exclamation point**, **colon**, **semicolon**; and along the bottom **Record**, the recording the hold started, with
+    **exclamation point**, **colon**, **semicolon**, **em dash** (—, a word of its own, spaced);
+    and along the bottom **Record**, the recording the hold started, with
     its counter running, and a square **Cancel** (✕) beside it. The menu opens on Record, and
     your finger, still down, steers the choice over it like a joystick — its movement amplified
     (2×), so a short slide reaches across the menu — without having to cover it. The chosen button is filled in and its name sits over the menu;
@@ -272,7 +275,9 @@ the rest of the app depends on.
 - **One red record button.** Recording isn't a toolbar glyph any more. In the **Inbox** and inside a
   **document** it's a plain red dot, centered above the bottom bar — nothing behind it, the text
   scrolling past underneath — and it does what the mic did there before: a clip filed into the
-  Inbox, or one added to the document (its transcript appended to the body).
+  Inbox, or one added to the document (its transcript appended to the body). On the **Watch** the record
+  button is the same red dot, as large as the screen allows (up to 88 points across), with the
+  **Walking** toggle a small round button to its left; with Walking on, the dot turns green.
 - **Auto transform.** A toggle at the bottom of the Inbox and of every document (a **graph** has no
   bottom bar, so its equivalent — **Auto transform nodes** — lives in **Settings → Graphs** and
   applies to every graph). In a document that isn't half of a pair, a **⌘ key** sits at the strip's

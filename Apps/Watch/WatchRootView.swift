@@ -1,4 +1,5 @@
 import SwiftUI
+import WatchKit
 import Foundation
 import AppIntents
 import WoodsWhisperKit
@@ -127,28 +128,19 @@ struct WatchRootView: View {
                 .buttonStyle(.plain)
                 .foregroundStyle(.secondary)
 
-                // Walking toggle (icon-only) and the record button, side by side at equal size.
-                // When Walking is on, clips queue locally and the record button turns green.
-                HStack(spacing: 6) {
-                    Toggle(isOn: $walkingMode) {
-                        Image(systemName: "figure.walk")
-                            .font(.title3)
-                            .frame(maxWidth: .infinity, minHeight: 44)
-                    }
-                    .toggleStyle(.button)
-                    .tint(WWWatch.moss)
-                    .accessibilityLabel("Walking")
-                    Button {
-                        Task { await toggle() }
-                    } label: {
-                        Image(systemName: "record.circle")
-                            .font(.title3)
-                            .frame(maxWidth: .infinity, minHeight: 44)
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .tint(walkingMode ? WWWatch.moss : WWWatch.ember)
-                    .accessibilityLabel("Record")
+                // The record button: a large red dot, as on the iPhone — the one thing this screen
+                // is for, so it's the biggest thing on it. The Walking toggle is a small round
+                // button beside it, drawn as an overlay so the dot stays centred on every watch
+                // size. With Walking on, clips queue locally and the dot turns green.
+                WatchRecordButton(diameter: recordDiameter,
+                                  tint: walkingMode ? WWWatch.moss : WWWatch.ember) {
+                    Task { await toggle() }
                 }
+                .overlay(alignment: .leading) {
+                    walkingToggle.offset(x: -(Self.walkingDiameter + 8))
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 4)
             }
             if !model.pendingSends.isEmpty {
                 VStack(spacing: 4) {
@@ -178,6 +170,31 @@ struct WatchRootView: View {
             Button("Discard", role: .destructive) { cancel() }
             Button("Keep Recording", role: .cancel) { }
         }
+    }
+
+    /// The record dot's size: as large as the narrowest watch leaves room for beside the Walking
+    /// toggle, up to 88 points.
+    private var recordDiameter: CGFloat {
+        min(88, (WKInterfaceDevice.current().screenBounds.width * 0.45).rounded(.down))
+    }
+
+    private static let walkingDiameter: CGFloat = 32
+
+    /// Walking mode, as a small round toggle: filled moss while on, a dim disc while off.
+    private var walkingToggle: some View {
+        Button {
+            walkingMode.toggle()
+        } label: {
+            Image(systemName: "figure.walk")
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(walkingMode ? Color.black : Color.white)
+                .frame(width: Self.walkingDiameter, height: Self.walkingDiameter)
+                .background(Circle().fill(walkingMode ? WWWatch.moss : Color.white.opacity(0.18)))
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Walking")
+        .accessibilityAddTraits(walkingMode ? .isSelected : [])
     }
 
     /// The device recordings are sent to, shown first on the record screen's target label. Mirrors
@@ -462,6 +479,38 @@ struct WatchRootView: View {
 
     private func timeString(_ t: TimeInterval) -> String {
         String(format: "%02d:%02d", Int(t) / 60, Int(t) % 60)
+    }
+}
+
+// MARK: - Record button
+
+/// The Watch's record button: a solid disc held to its edge by a white ring — the iPhone's red
+/// dot, at the size a wrist wants.
+struct WatchRecordButton: View {
+    let diameter: CGFloat
+    let tint: Color
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Circle()
+                .fill(tint)
+                .overlay(Circle().strokeBorder(Color.white, lineWidth: 3))
+                .frame(width: diameter, height: diameter)
+                .contentShape(Circle())
+        }
+        .buttonStyle(DotStyle())
+        .accessibilityLabel("Record")
+    }
+
+    /// Press feedback only — the dot itself is the whole button.
+    private struct DotStyle: ButtonStyle {
+        func makeBody(configuration: Configuration) -> some View {
+            configuration.label
+                .opacity(configuration.isPressed ? 0.6 : 1)
+                .scaleEffect(configuration.isPressed ? 0.94 : 1)
+                .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
+        }
     }
 }
 
