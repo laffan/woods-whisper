@@ -46,7 +46,7 @@ public final class ParakeetTranscriptionService: SpeechModelBackend {
     }
 
     public func prepare(model: SpeechModel,
-                        progress: (@Sendable (DownloadProgress) -> Void)? = nil) async throws {
+                        progress: (@Sendable (WoodsWhisperKit.DownloadProgress) -> Void)? = nil) async throws {
         #if canImport(FluidAudio)
         wwLog("Speech model download starting: \(model.rawValue)", .model)
         let throttle = ProgressThrottle(label: "Speech model")
@@ -60,7 +60,7 @@ public final class ParakeetTranscriptionService: SpeechModelBackend {
                 let detail = Self.detail(for: dp.phase)
                 stall.update(dp.fractionCompleted)
                 throttle.report(fraction: dp.fractionCompleted, detail: detail)
-                progress?(DownloadProgress(fractionCompleted: dp.fractionCompleted, detail: detail))
+                progress?(WoodsWhisperKit.DownloadProgress(fractionCompleted: dp.fractionCompleted, detail: detail))
             }
             wwLog("Speech model files present — loading into AsrManager…", .model)
             let manager = AsrManager(config: .default)
@@ -77,7 +77,7 @@ public final class ParakeetTranscriptionService: SpeechModelBackend {
     }
 
     #if canImport(FluidAudio)
-    private static func detail(for phase: DownloadUtils.DownloadPhase) -> String? {
+    private static func detail(for phase: FluidAudio.DownloadPhase) -> String? {
         switch phase {
         case .listing: return "listing files"
         case .downloading(let completed, let total): return total > 0 ? "files \(completed)/\(total)" : "downloading"
