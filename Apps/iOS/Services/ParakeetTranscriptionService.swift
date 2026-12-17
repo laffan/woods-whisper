@@ -77,7 +77,7 @@ public final class ParakeetTranscriptionService: SpeechModelBackend {
     }
 
     #if canImport(FluidAudio)
-    private static func detail(for phase: FluidAudio.DownloadPhase) -> String? {
+    private static func detail(for phase: DownloadPhase) -> String? {
         switch phase {
         case .listing: return "listing files"
         case .downloading(let completed, let total): return total > 0 ? "files \(completed)/\(total)" : "downloading"
